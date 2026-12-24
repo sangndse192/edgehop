@@ -1,5 +1,7 @@
 # edgehop
 
+Tiếng Việt | [English](README.en.md)
+
 Dùng chung bàn phím và chuột của máy Mac với một máy Linux qua mạng, tương tự Universal Control.
 Rê chuột qua mép màn hình Mac thì chuột và bàn phím chuyển sang Linux.
 
@@ -13,8 +15,9 @@ deploy/install-mac.sh
 
 Lần đầu, vào System Settings > Privacy & Security > **System & App Protection Override** và cho phép **Edgehop** điều khiển
 toàn bộ máy Mac và mọi app. Chỉ chọn vài app thì không đủ. Trước macOS 27.3, mục này tên là Accessibility.
+Cấp quyền xong thì khởi động lại Edgehop bằng lệnh `launchctl kickstart` bên dưới để nó nhận quyền.
 Chạy lại script này sau khi sửa code.
-Đổi `config.toml` xong thì khởi động lại: `launchctl kickstart -k gui/$(id -u)/com.sangnguyen.edgehop`.
+Đổi `config.toml` xong cũng cần khởi động lại: `launchctl kickstart -k gui/$(id -u)/com.sangnguyen.edgehop`.
 Log nằm ở `~/Library/Logs/edgehop.log`. Gỡ: `deploy/uninstall-mac.sh`.
 
 Muốn chạy tay thì dùng `target/release/edgehop control`. Mỗi lúc chỉ một bản được chạy.
