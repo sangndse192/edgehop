@@ -21,8 +21,11 @@ Muốn chạy tay thì dùng `target/release/edgehop control`. Mỗi lúc chỉ 
 
 - **Chuyển máy:** đẩy chuột vào mép màn hình (mặc định bên phải), hoặc bấm `Ctrl+Option+Cmd+Space`.
 - **Quay về Mac:** đẩy chuột ngược lại mép đó, hoặc bấm lại tổ hợp trên.
-- **Copy qua lại:** copy văn bản hoặc ảnh ở một máy, chuyển sang máy kia rồi dán. Clipboard được chuyển đúng lúc đổi máy, và
+- **Copy qua lại:** copy văn bản, ảnh, file hoặc thư mục ở một máy, chuyển sang máy kia rồi dán. Clipboard được chuyển đúng lúc đổi máy, và
   chỉ khi có nội dung mới. Terminal trên Linux dán bằng `Cmd+Shift+V`, các app khác dùng `Cmd+V`.
+- **Copy file:** file được gửi ngay khi chuyển máy, và chỉ dán được sau khi gửi xong. Lần đầu copy file trong Desktop, Documents
+  hoặc Downloads, macOS hỏi quyền cho Edgehop. Bản nhận được nằm trong `~/.cache/edgehop` (Linux) hoặc
+  `~/Library/Caches/com.sangnguyen.edgehop` (Mac), mỗi máy giữ 3 lần gần nhất.
 - **Mất mạng:** quá 3 giây không có phản hồi, Mac tự lấy lại bàn phím và chuột.
 
 | Phím trên Mac | Trên Linux |
@@ -58,14 +61,17 @@ Gỡ agent: `sudo ~/edgehop/uninstall-agent.sh`. Gỡ phần clipboard: `~/edgeh
 
 - Kết nối dùng Noise `NNpsk0`: cả hai máy phải có cùng khóa, dữ liệu được mã hóa, phiên cũ không phát lại được.
 - Ai có file khóa và vào được cổng 24820 thì gõ phím được trên máy Linux. Giữ khóa như mật khẩu.
-- Ai có khóa và vào được cổng 24821 thì đọc và thay được clipboard trên Linux. Mac không mở cổng nào.
+- Ai có khóa và vào được cổng 24821 thì đọc và thay được clipboard trên Linux, kể cả nội dung các
+  file đang được copy. Mac không mở cổng nào.
+- File nhận được chỉ được ghi trong thư mục tạm nói trên. Đường dẫn hoặc liên kết trỏ ra ngoài bị từ chối.
 - Nội dung mà trình quản lý mật khẩu đánh dấu riêng tư thì không được gửi. Log chỉ ghi loại và số byte, không ghi nội dung.
 - Agent chạy bằng user tạm của systemd, chỉ có quyền với `/dev/uinput`.
 - Chương trình không ghi phím vào log, trừ `agent --dry-run` dùng để thử.
 
 ## Giới hạn
 
-- Clipboard chỉ gồm văn bản không định dạng và ảnh, tối đa 32 MB. Copy file thì máy kia chỉ nhận được tên hoặc đường dẫn.
+- Văn bản và ảnh tối đa 32 MB, văn bản mất định dạng. File tối đa 1 GB và 50.000 mục mỗi lần.
+- "Cut" rồi dán sang máy kia chỉ tạo bản sao, file gốc vẫn còn.
 - Chưa có kéo thả file và cử chỉ trackpad nhiều ngón.
 - Phím âm lượng và độ sáng vẫn thuộc về Mac.
 - Khi một ô mật khẩu trên Mac đang được chọn, macOS không cho đọc phím, nên phím vẫn vào Mac.
@@ -80,7 +86,8 @@ Gỡ agent: `sudo ~/edgehop/uninstall-agent.sh`. Gỡ phần clipboard: `~/edgeh
 | `src/capture_macos.rs` | Bắt sự kiện trên Mac bằng event tap |
 | `src/link.rs`, `src/secure.rs`, `src/proto.rs` | Kết nối lại, mã hóa, định dạng gói tin |
 | `src/agent.rs`, `src/inject_linux.rs` | Nhận và phát lại sự kiện qua uinput |
-| `src/clipboard.rs` | Chuyển văn bản và ảnh đã copy qua cổng riêng |
+| `src/clipboard.rs` | Chuyển nội dung đã copy qua cổng riêng |
+| `src/files.rs` | Đóng gói và mở gói file được copy |
 | `src/clipboard_macos.rs`, `src/clipboard_linux.rs` | Đọc và ghi clipboard của từng máy |
 | `src/keymap.rs` | Bảng đổi mã phím |
 | `src/instance.rs` | Không cho chạy hai bản `control` cùng lúc |

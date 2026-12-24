@@ -1,11 +1,13 @@
 //! Keeps the Mac clipboard in step with the remote one each time input changes machines.
 
 use objc2::rc::autoreleasepool;
+use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeString,
-    NSPasteboardTypeTIFF,
+    NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypePNG,
+    NSPasteboardTypeString, NSPasteboardTypeTIFF,
 };
-use objc2_foundation::{NSData, NSDictionary, NSString};
+use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
+use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
 use crate::clipboard::{Content, Fetched, Hash, fetch, peek, prefer_image, put};
@@ -33,10 +35,16 @@ fn read(board: &NSPasteboard) -> Found {
     if types.iter().any(|t| PRIVATE_TYPES.contains(&t.as_str())) {
         return Found::Skip(Some("the copied contents are marked as private"));
     }
+    if types.contains(&unsafe { NSPasteboardTypeFileURL }.to_string()) {
+        return match read_files(board) {
+            Some(paths) => Found::Content(Content::Files(paths)),
+            None => Found::Skip(Some("the copied files could not be located")),
+        };
+    }
     let (string, png, tiff) = unsafe { (NSPasteboardTypeString, NSPasteboardTypePNG, NSPasteboardTypeTIFF) };
     let has = |t: &NSString| types.contains(&t.to_string());
     if !has(string) && !has(png) && !has(tiff) {
-        return Found::Skip((!types.is_empty()).then_some("only text and images can be shared"));
+        return Found::Skip((!types.is_empty()).then_some("only text, images and files can be shared"));
     }
     // macOS may stop here and ask the user whether Edgehop may read the clipboard.
     let text = if has(string) { board.stringForType(string).map(|s| s.to_string()) } else { None };
@@ -62,12 +70,28 @@ fn read(board: &NSPasteboard) -> Found {
     }
 }
 
+fn read_files(board: &NSPasteboard) -> Option<Vec<PathBuf>> {
+    let items = board.pasteboardItems()?;
+    let urls = items.iter().filter_map(|i| i.stringForType(unsafe { NSPasteboardTypeFileURL }));
+    // Finder identifies files by number, which has to be turned into a path.
+    let path = |u: &NSString| Some(NSURL::URLWithString(u)?.filePathURL()?.path()?.to_string().into());
+    let paths = urls.map(|u| path(&u)).collect::<Option<Vec<PathBuf>>>()?;
+    (!paths.is_empty()).then_some(paths)
+}
+
 /// Replaces the clipboard and returns its new change count.
 fn write(board: &NSPasteboard, content: &Content) -> Option<isize> {
     let change = board.clearContents();
     let ok = match content {
         Content::Text(t) => board.setString_forType(&NSString::from_str(t), unsafe { NSPasteboardTypeString }),
         Content::Png(p) => board.setData_forType(Some(&NSData::with_bytes(p)), unsafe { NSPasteboardTypePNG }),
+        Content::Files(paths) => {
+            let urls = paths.iter().map(|p| {
+                let url = NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
+                ProtocolObject::from_retained(url)
+            });
+            board.writeObjects(&NSArray::from_retained_slice(&urls.collect::<Vec<_>>()))
+        }
     };
     ok.then_some(change)
 }
@@ -75,6 +99,8 @@ fn write(board: &NSPasteboard, content: &Content) -> Option<isize> {
 struct Sync {
     addr: String,
     key: Key,
+    /// Where files copied on the remote side are stored.
+    inbox: PathBuf,
     /// Change count of the Mac contents the remote side already has or must not get.
     shared: Option<isize>,
     /// Remote contents last seen, so that only something newly copied there replaces the Mac
@@ -93,11 +119,13 @@ impl Sync {
         let change = board.changeCount();
         if self.shared != Some(change) {
             match read(board) {
-                Found::Content(c) => {
-                    put(&self.addr, &self.key, &c)?;
-                    self.seen = Some(c.hash());
-                    eprintln!("clipboard sent: {}", c.describe());
-                }
+                Found::Content(c) => match c.prepare() {
+                    Ok(c) => {
+                        self.seen = Some(put(&self.addr, &self.key, &c)?);
+                        eprintln!("clipboard sent: {}", c.describe());
+                    }
+                    Err(e) => eprintln!("clipboard not sent: {e:#}"),
+                },
                 Found::Skip(Some(why)) => eprintln!("clipboard not sent: {why}"),
                 Found::Skip(None) => {}
             }
@@ -109,24 +137,24 @@ impl Sync {
     fn receive(&mut self, board: &NSPasteboard) -> anyhow::Result<()> {
         let Some(seen) = self.seen else { return self.learn_remote() };
         let change = board.changeCount();
-        let Fetched::New(content) = fetch(&self.addr, &self.key, &seen)? else { return Ok(()) };
-        self.seen = Some(content.hash());
+        let Fetched::New(content, hash) = fetch(&self.addr, &self.key, &seen, &self.inbox)? else { return Ok(()) };
+        self.seen = Some(hash);
         if board.changeCount() != change {
             eprintln!("remote clipboard ignored: something was copied on the Mac meanwhile");
             return Ok(());
         }
         self.shared = write(board, &content);
-        eprintln!("clipboard received: {}", content.describe());
+        eprintln!("clipboard received: {}", content.prepare()?.describe());
         Ok(())
     }
 }
 
 /// Starts the worker. It has its own thread because the clipboard can wait for another app, the
 /// network or the user.
-pub fn start(addr: String, key: Key) -> Sender<Moved> {
+pub fn start(addr: String, key: Key, inbox: PathBuf) -> Sender<Moved> {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
-        let mut sync = Sync { addr, key, shared: None, seen: None };
+        let mut sync = Sync { addr, key, inbox, shared: None, seen: None };
         // Failure here is harmless: it is tried again at the next move.
         let _ = sync.learn_remote();
         while let Ok(moved) = rx.recv() {
@@ -150,7 +178,6 @@ pub fn start(addr: String, key: Key) -> Sender<Moved> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use objc2_foundation::NSArray;
 
     fn found(board: &NSPasteboard) -> Option<Content> {
         match read(board) {
@@ -171,6 +198,21 @@ mod tests {
             assert_eq!(write(&board, &c), Some(board.changeCount()));
             assert_eq!(found(&board), Some(c));
         }
+        let dir = std::env::temp_dir().canonicalize().unwrap().join(format!("edgehop-pb-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a b #1.txt");
+        std::fs::write(&file, "x").unwrap();
+        let files = Content::Files(vec![file.clone(), dir.clone()]);
+        assert_eq!(write(&board, &files), Some(board.changeCount()));
+        assert_eq!(found(&board), Some(files));
+        // The form Finder uses.
+        let url = NSURL::fileURLWithPath(&NSString::from_str(file.to_str().unwrap()));
+        let by_number = url.fileReferenceURL().unwrap().absoluteString().unwrap();
+        assert!(by_number.to_string().contains("/.file/id="));
+        board.clearContents();
+        board.setString_forType(&by_number, unsafe { NSPasteboardTypeFileURL });
+        assert_eq!(found(&board), Some(Content::Files(vec![file])));
+        std::fs::remove_dir_all(dir).unwrap();
         write(&board, &Content::Text("secret".into()));
         let concealed = NSString::from_str(PRIVATE_TYPES[0]);
         unsafe { board.addTypes_owner(&NSArray::from_slice(&[&*concealed]), None) };

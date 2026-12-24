@@ -1,5 +1,5 @@
 [Unit]
-Description=edgehop clipboard: shares copied text and images with a paired Mac
+Description=edgehop clipboard: shares copied text, images and files with a paired Mac
 # The clipboard belongs to the desktop session, so this starts and stops with it.
 PartOf=graphical-session.target
 After=graphical-session.target

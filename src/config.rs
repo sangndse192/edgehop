@@ -21,7 +21,7 @@ pub struct Config {
     /// How far the pointer must push against the edge before crossing, in points.
     #[serde(default = "default_resistance")]
     pub edge_resistance: f64,
-    /// Share copied text and images when input changes machines.
+    /// Share copied text, images and files when input changes machines.
     #[serde(default = "yes")]
     pub clipboard: bool,
 }
@@ -51,6 +51,12 @@ fn default_resistance() -> f64 {
 
 pub fn dir() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join(".config/edgehop"))
+}
+
+/// Where received files are kept until they are pasted.
+pub fn inbox() -> Result<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    Ok(home.join(if cfg!(target_os = "macos") { "Library/Caches/com.sangnguyen.edgehop" } else { ".cache/edgehop" }))
 }
 
 pub fn load(path: &Path) -> Result<Config> {

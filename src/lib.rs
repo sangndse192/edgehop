@@ -4,6 +4,7 @@ pub mod clipboard;
 pub mod clipboard_linux;
 pub mod config;
 pub mod controller;
+pub mod files;
 pub mod instance;
 pub mod keymap;
 pub mod link;

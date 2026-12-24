@@ -14,6 +14,16 @@
   <string>0.1.0</string>
   <key>CFBundleVersion</key>
   <string>1</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Edgehop sends files you copy on the Desktop to the other computer.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Edgehop sends files you copy in Documents to the other computer.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Edgehop sends files you copy in Downloads to the other computer.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Edgehop sends files you copy on removable drives to the other computer.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Edgehop sends files you copy on network drives to the other computer.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

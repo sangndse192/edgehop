@@ -104,7 +104,7 @@ fn run_agent(key: secure::Key, listen: &str, dry_run: bool) -> Result<()> {
 
 #[cfg(target_os = "linux")]
 fn run_clipboard(key: secure::Key, listen: &str) -> Result<()> {
-    edgehop::clipboard::serve(bind(listen)?, key, Box::new(edgehop::clipboard_linux::Xclip))
+    edgehop::clipboard::serve(bind(listen)?, key, Box::new(edgehop::clipboard_linux::Desktop), config::inbox()?)
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -132,8 +132,11 @@ fn run_control(key: secure::Key, cfg: config::Config, exit_after: Option<u64>) -
     edgehop::capture_macos::wait_for_permission();
     eprintln!("push the pointer against the {:?} edge, or press Ctrl+Option+Cmd+Space, to switch", cfg.side);
     let link = link::Link::start(cfg.agent.clone(), key);
-    let clipboard =
-        if cfg.clipboard { Some(edgehop::clipboard_macos::start(cfg.clipboard_addr()?, key)) } else { None };
+    let clipboard = if cfg.clipboard {
+        Some(edgehop::clipboard_macos::start(cfg.clipboard_addr()?, key, config::inbox()?))
+    } else {
+        None
+    };
     edgehop::capture_macos::run(&cfg, link, clipboard)
 }
 
