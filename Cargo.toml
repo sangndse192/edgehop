@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Share a Mac keyboard and mouse with a Linux machine over an encrypted link"
+license = "MIT"
 publish = false
 
 [dependencies]

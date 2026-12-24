@@ -94,3 +94,7 @@ Gỡ agent: `sudo ~/edgehop/uninstall-agent.sh`. Gỡ phần clipboard: `~/edgeh
 | `deploy/macos/` | `Info.plist` và LaunchAgent cho bản tự chạy trên Mac |
 
 Test: `cargo test`.
+
+## Giấy phép
+
+[MIT](LICENSE). Bạn được tự do dùng, sửa và chia sẻ lại, miễn là giữ thông báo bản quyền.
