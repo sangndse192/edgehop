@@ -6,6 +6,10 @@ Use your Mac's keyboard and mouse to control a Linux machine over the network, m
 Push the pointer past the edge of the Mac's screen, and the mouse and keyboard move to Linux. Copied text, images and files
 move with them.
 
+![The pointer moves from the Mac's screen to Ubuntu, types there, then copies text and files between the two machines](docs/demo.gif)
+
+*Animated illustration, not a screen recording.*
+
 ## Requirements
 
 - **Mac:** Rust 1.89 or later, plus the Linux target: `rustup target add x86_64-unknown-linux-musl`.

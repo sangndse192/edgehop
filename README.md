@@ -5,6 +5,10 @@ Tiếng Việt | [English](README.en.md)
 Dùng chung bàn phím và chuột của máy Mac với một máy Linux qua mạng, tương tự Universal Control.
 Rê chuột qua mép màn hình Mac thì chuột và bàn phím chuyển sang Linux.
 
+![Con trỏ đi từ màn hình Mac sang Ubuntu, gõ chữ, rồi copy văn bản và file giữa hai máy](docs/demo.gif)
+
+*Hoạt hình minh họa, không phải quay màn hình thật.*
+
 ## Dùng hằng ngày
 
 Cài một lần để chương trình tự chạy mỗi khi đăng nhập vào Mac:
