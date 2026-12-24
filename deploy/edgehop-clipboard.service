@@ -1,0 +1,16 @@
+[Unit]
+Description=edgehop clipboard: shares copied text and images with a paired Mac
+# The clipboard belongs to the desktop session, so this starts and stops with it.
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.local/lib/edgehop/edgehop clipboard --key %h/edgehop/key --listen @LISTEN@
+# The listen address may not exist until the VPN is up, so keep retrying.
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,32 @@
+[Unit]
+Description=edgehop agent: replays keyboard and mouse input from a paired Mac
+After=network-online.target tailscaled.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/edgehop agent --key %d/key --listen @LISTEN@
+LoadCredential=key:/etc/edgehop/key
+# The listen address may not exist until the VPN is up, so keep retrying.
+Restart=always
+RestartSec=3
+
+# Runs as a throwaway user whose only privilege is the uinput device.
+DynamicUser=yes
+SupplementaryGroups=uinput
+DevicePolicy=closed
+DeviceAllow=/dev/uinput rw
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
